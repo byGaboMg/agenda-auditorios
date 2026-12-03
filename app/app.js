@@ -609,7 +609,7 @@ const A = {
   'loan-tab': (el) => { S.loanTab = +el.dataset.t; render(); },
   'open-event': (el) => openEvent(el.dataset.id),
   close: () => { S.modal = null; render(); },
-  backdrop: (el, ev) => { if (ev.target === el) { S.modal = null; render(); } },
+  backdrop: () => {}, // Tocar fuera no cierra la ventana: solo el tache (o Esc).
   'new-event': () => openForm(blankDraft('evento')),
   'new-scout': () => openForm(blankDraft('scouting', dateKey(new Date()))),
   'from-scout': (el) => { const s = S.events.find((e) => e.id === el.dataset.id); const d = draftFrom(s);
