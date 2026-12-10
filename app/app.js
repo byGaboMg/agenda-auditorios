@@ -57,6 +57,9 @@ const ICONS = {
   grid: 'M4 4h16v16H4zM4 10h16M10 4v16',
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   today: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M12 14h.01',
+  share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
 };
 const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -286,7 +289,7 @@ function viewCalendar() {
   const chips = `<button class="chip ${S.venueFilter == null ? 'on' : ''}" data-a="venue-filter" data-id="">Todos los lugares</button>` +
     S.venues.map((v) => `<button class="chip ${S.venueFilter === v.id ? 'on' : ''}" data-a="venue-filter" data-id="${v.id}"><i style="background:${venueColor(v.id)}"></i>${esc(v.name.replace(/ Ing\..*$/, ''))}</button>`).join('');
   return `${topbar('Calendario', `<div class="segmented" role="group" aria-label="Vista"><button class="${S.gridMode ? '' : 'on'}" data-a="mode" data-v="lista">${icon('list')} Lista</button><button class="${S.gridMode ? 'on' : ''}" data-a="mode" data-v="semana">${icon('grid')} Semana</button></div>`)}
-    <div class="weekbar"><button class="icon-btn" data-a="week" data-d="-1" aria-label="Semana anterior">${icon('left')}</button><span class="label">${esc(cap(label))}</span><button class="icon-btn" data-a="week" data-d="1" aria-label="Semana siguiente">${icon('right')}</button><button class="btn outline small" data-a="today">${icon('today')}Hoy</button></div>
+    <div class="weekbar"><button class="icon-btn" data-a="week" data-d="-1" aria-label="Semana anterior">${icon('left')}</button><span class="label">${esc(cap(label))}</span><button class="icon-btn" data-a="week" data-d="1" aria-label="Semana siguiente">${icon('right')}</button><button class="btn outline small" data-a="today">${icon('today')}Hoy</button><button class="btn small share-btn" data-a="share-week">${icon('share')}Compartir semana</button></div>
     <div class="days">${strip}</div>
     <div class="chips">${chips}</div>
     ${S.gridMode ? weekGrid(days, evs) : weekList(days, evs)}
@@ -437,6 +440,7 @@ function renderModal() {
   else if (m.type === 'loan') [head, body] = modalLoan(m);
   else if (m.type === 'equip') [head, body] = modalEquip(m);
   else if (m.type === 'note') [head, body] = modalNote(m);
+  else if (m.type === 'share') [head, body] = modalShare(m);
   else if (m.type === 'confirm') [head, body] = [esc(m.title), `<p>${esc(m.text)}</p><div class="actions"><button class="btn danger" data-a="confirm-yes">${esc(m.yes)}</button><button class="btn outline" data-a="close">Cancelar</button></div>`];
   return `<div class="modal-back" data-a="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(head.replace(/<[^>]+>/g, ''))}">
     <div class="modal-head"><h2>${head}</h2><button class="icon-btn" data-a="close" aria-label="Cerrar">${icon('close')}</button></div>
@@ -529,8 +533,8 @@ function modalForm(m) {
     <label class="field"><span>${d.kind === 'scouting' ? 'Nombre del scouting' : 'Nombre del evento'}</span><input class="input" data-f="title" value="${esc(d.title)}" ${t && !d.title.trim() ? 'aria-invalid="true" style="border-color:var(--danger)"' : ''}></label>
     <label class="field"><span>Encargado</span><input class="input" data-f="responsible" value="${esc(d.responsible)}" placeholder="Persona o dependencia (ej. DFA)"></label>
     <div class="row"><label class="field"><span>Fecha</span><input class="input" type="date" data-f="date" data-check value="${d.date}"></label>
-      <label class="field"><span>Inicio (montaje)</span><input class="input" type="time" data-f="start" data-check value="${d.start}"></label>
-      <label class="field"><span>Término (desmontaje)</span><input class="input" type="time" data-f="end" data-check value="${d.end}"></label></div>
+      ${timeField('Inicio (montaje)', 'f:start')}
+      ${timeField('Término (desmontaje)', 'f:end', timeErr)}</div>
     ${timeErr ? '<p class="warn-box">La hora de término debe ser después del inicio.</p>' : ''}
     <small class="muted">Pon como inicio la hora de montaje, así el aviso llega antes de montar. La hora del evento y los detalles van en las notas.</small>
     <label class="field"><span>Lugar</span><select class="input" data-f="venue_id" data-check ${t && d.kind === 'evento' && !d.venue_id ? 'style="border-color:var(--danger)"' : ''}><option value="">Selecciona el lugar</option>${S.venues.map((x) => `<option value="${x.id}" ${x.id === d.venue_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
@@ -553,8 +557,8 @@ function daysEditor(d, tried) {
       const bad = tried && dayInvalid(x); const v = venueById(x.venue_id);
       return `<div class="card day-edit" ${bad ? 'style="border-color:var(--danger)"' : ''}>
         <div class="row"><label class="field"><span>Fecha</span><input class="input" type="date" data-day-f="date" data-i="${i}" value="${x.date}"></label>
-          <label class="field"><span>Inicio (montaje)</span><input class="input" type="time" data-day-f="start" data-i="${i}" value="${x.start}"></label>
-          <label class="field"><span>Término (desmontaje)</span><input class="input" type="time" data-day-f="end" data-i="${i}" value="${x.end}"></label></div>
+          ${timeField('Inicio (montaje)', `d:${i}:start`)}
+          ${timeField('Término (desmontaje)', `d:${i}:end`)}</div>
         <div class="row" style="align-items:end"><label class="field"><span>Lugar</span><select class="input" data-day-f="venue_id" data-i="${i}"><option value="">Selecciona el lugar</option>${S.venues.map((o) => `<option value="${o.id}" ${o.id === x.venue_id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
           ${v?.requires_detail ? `<label class="field"><span>¿Dónde será?</span><input class="input" data-day-f="venue_other" data-i="${i}" value="${esc(x.venue_other || '')}"></label>` : ''}
           <button type="button" class="btn danger small" data-a="del-day" data-i="${i}" style="flex:0 0 auto">${icon('trash')}Quitar</button></div></div>`;
@@ -567,7 +571,7 @@ function modalLoan(m) {
     <label class="field"><span>Nombre / evento</span><input class="input" data-f="borrower_name" value="${esc(d.borrower_name)}" ${t && !d.borrower_name.trim() ? 'style="border-color:var(--danger)"' : ''}></label>
     <div class="row"><label class="field"><span>Escuela, área o dependencia</span><input class="input" data-f="borrower_area" value="${esc(d.borrower_area)}" ${t && !d.borrower_area.trim() ? 'style="border-color:var(--danger)"' : ''}></label>
       <label class="field"><span>Teléfono o extensión</span><input class="input" data-f="borrower_contact" value="${esc(d.borrower_contact)}"></label></div>
-    <div class="row"><label class="field"><span>Devolver el día</span><input class="input" type="date" data-f="due_date" value="${d.due_date}"></label><label class="field"><span>A las</span><input class="input" type="time" data-f="due_time" value="${d.due_time}"></label></div>
+    <div class="row"><label class="field"><span>Devolver el día</span><input class="input" type="date" data-f="due_date" value="${d.due_date}"></label>${timeField('A las', 'f:due_time')}</div>
     <div><p class="section-label">Material ${t && !Object.values(d.q).some((n) => n > 0) ? '<span style="color:var(--danger)">· elige al menos uno</span>' : ''}</p><div class="req-table">${byCategory(S.equip).map(([cat, items]) => `<p class="req-cat">${esc(cat)}</p>${items.map((q) => { const n = d.q[q.id] || 0;
       return `<div class="req-row"><div>${esc(q.name)}<small>Disponibles: ${Math.max(0, q.available)}</small></div><div class="stepper"><button type="button" data-a="step" data-id="${q.id}" data-d="-1" aria-label="Menos">−</button><output>${n}</output><button type="button" data-a="step" data-id="${q.id}" data-d="1" data-max="${Math.max(0, q.available)}" aria-label="Más">+</button></div></div>`; }).join('')}`).join('')}</div></div>
     <label class="field"><span>Notas</span><textarea class="input" data-f="notes" placeholder="Estado del equipo, números de serie…">${esc(d.notes)}</textarea></label>
@@ -589,6 +593,131 @@ function modalNote(m) {
     <div class="actions"><button class="btn primary" data-a="save-note">Publicar</button><button class="btn outline" data-a="close">Cancelar</button></div>`];
 }
 
+// ---------------------------------------------------------------- selector de hora (24 h)
+// Clave: 'f:<campo>' para el borrador del formulario, 'd:<i>:<campo>' para un día de scouting.
+const tpGet = (key) => { const d = S.modal?.draft; if (!d) return ''; const [k, a, b] = key.split(':'); return (k === 'd' ? d.days[+a]?.[b] : d[a]) || ''; };
+function tpSet(key, v) { const d = S.modal.draft; const [k, a, b] = key.split(':'); if (k === 'd') d.days[+a][b] = v; else d[a] = v; }
+function timeField(label, key, invalid) {
+  const v = tpGet(key) || '00:00'; const [h, m] = v.split(':'); const open = S.modal?.tp === key;
+  const mins = [...Array(12)].map((_, i) => pad(i * 5)); if (!mins.includes(m)) { mins.push(m); mins.sort(); }
+  const pop = !open ? '' : `<div class="tp-pop" role="dialog" aria-label="${esc(label)}">
+    <p class="tp-lbl">Hora</p><div class="tp-grid">${[...Array(24)].map((_, i) => `<button type="button" class="${pad(i) === h ? 'on' : ''} ${i < 6 ? 'dim' : ''}" data-a="tp-h" data-v="${pad(i)}">${pad(i)}</button>`).join('')}</div>
+    <p class="tp-lbl">Minutos</p><div class="tp-grid">${mins.map((x) => `<button type="button" class="${x === m ? 'on' : ''}" data-a="tp-m" data-v="${x}">:${x}</button>`).join('')}</div>
+    <div class="tp-foot"><span class="tp-now">${v} <small>h</small></span><button type="button" class="btn primary small" data-a="tp-done">Listo</button></div></div>`;
+  return `<div class="field tp ${open ? 'open' : ''}"><span>${label}</span>
+    <button type="button" class="input tp-btn" data-a="tp-open" data-k="${key}" aria-expanded="${open}" ${invalid ? 'style="border-color:var(--danger)"' : ''}><span class="tp-val">${v}</span><small>h</small>${icon('clock')}</button>${pop}</div>`;
+}
+function tpChanged(key) { render(); if (key === 'f:start' || key === 'f:end') refreshFormChecks(); }
+function tpClose() { if (!S.modal?.tp) return; S.modal.tp = null; document.querySelector('.tp-pop')?.remove(); document.querySelector('.tp.open')?.classList.remove('open'); }
+
+// ---------------------------------------------------------------- imagen de la semana para compartir
+const SH = { bg: '#FFFFFF', ink: '#1E1418', muted: '#6E5A62', line: '#E7DADF', soft: '#F5EDF0', accent: '#7E0227',
+  body: '"IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif', disp: 'Archivo, "Arial Narrow", "Segoe UI", Arial, sans-serif' };
+function wrapText(ctx, text, maxW, maxLines) {
+  const words = String(text || '').split(/\s+/).filter(Boolean); const lines = []; let line = '';
+  for (const w of words) {
+    const t = line ? `${line} ${w}` : w;
+    if (ctx.measureText(t).width <= maxW) { line = t; continue; }
+    if (line) lines.push(line); line = w;
+    while (ctx.measureText(line).width > maxW) { let i = line.length - 1; while (i > 1 && ctx.measureText(line.slice(0, i)).width > maxW) i--; lines.push(line.slice(0, i)); line = line.slice(i); }
+  }
+  if (line) lines.push(line);
+  if (maxLines && lines.length > maxLines) { const out = lines.slice(0, maxLines); let l = out[maxLines - 1]; while (l && ctx.measureText(`${l}…`).width > maxW) l = l.slice(0, -1); out[maxLines - 1] = `${l}…`; return out; }
+  return lines;
+}
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function weekRangeLabel(a) {
+  const b = addDays(a, 6); const mo = (d) => d.toLocaleDateString('es-MX', { month: 'long' });
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()} al ${b.getDate()} de ${mo(b)} de ${b.getFullYear()}`;
+  return `${a.getDate()} de ${mo(a)}${a.getFullYear() !== b.getFullYear() ? ` de ${a.getFullYear()}` : ''} al ${b.getDate()} de ${mo(b)} de ${b.getFullYear()}`;
+}
+async function weekImage() {
+  try { await Promise.all(['400 16px "IBM Plex Sans"', '600 16px "IBM Plex Sans"', '800 40px Archivo', '700 30px Archivo'].map((f) => document.fonts.load(f))); } catch (e) { /* usa la fuente de respaldo */ }
+  const logo = new Image(); logo.src = '../vistas/logo_claro.png';
+  try { await logo.decode(); } catch (e) { /* sin logo */ }
+  const evs = weekEvents().filter((e) => e.status !== 'cancelado');
+  let days = [...Array(7)].map((_, i) => addDays(S.weekStart, i));
+  days = days.filter((d, i) => i < 5 || evs.some((e) => dateKey(new Date(e.starts_at)) === dateKey(d)));
+  const W = 1500, P = 40, G = 14, SCALE = 1.6; const n = days.length;
+  const busy = days.map((d) => evs.some((e) => dateKey(new Date(e.starts_at)) === dateKey(d)));
+  const wt = busy.map((b) => (b ? 1 : 0.42)); const wsum = wt.reduce((a, b) => a + b, 0);
+  const cws = wt.map((x) => ((W - P * 2 - G * (n - 1)) * x) / wsum); const xs = cws.map((_, i) => P + cws.slice(0, i).reduce((a, b) => a + b, 0) + G * i);
+  const inner = Math.max(...cws) - 30;
+  const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+  const reqText = (e) => (e.event_requirements || []).map((r) => { const nm = equipById(r.equipment_id)?.name || 'Material'; return r.quantity > 1 ? `${r.quantity} ${nm}` : nm; }).join(', ');
+  // 1) Medir: cada tarjeta es una lista de renglones con su fuente.
+  const cols = days.map((d) => evs.filter((e) => dateKey(new Date(e.starts_at)) === dateKey(d)).map((e) => {
+    const color = venueColor(e.venue_id); const parts = [];
+    const add = (font, fill, text, lh, max) => { ctx.font = font; const lines = wrapText(ctx, text, inner, max); if (lines.length) parts.push({ font, fill, lines, lh }); };
+    const tag = e.pending ? ' · POR CONFIRMAR' : e.kind === 'scouting' ? ' · SCOUTING' : '';
+    add(`600 15px ${SH.body}`, color, `${venueLabel(e, true).toUpperCase()}${tag}`, 20, 2);
+    add(`700 24px ${SH.disp}`, SH.ink, `M ${fmtTime(e.starts_at)}   D ${fmtTime(e.ends_at)}`, 31, 1);
+    const title = e.title.replace(/^Scouting · /, ''); const resp = (e.responsible || '').trim();
+    const dup = resp && title.toLowerCase().startsWith(resp.toLowerCase());
+    add(`600 20px ${SH.body}`, SH.ink, `${resp && !dup ? `${resp} – ` : ''}${title}`, 26, 4);
+    const rq = reqText(e); if (rq) add(`400 17px ${SH.body}`, SH.ink, `Solicitan: ${rq}`, 23, 4);
+    const notes = (e.general_notes || '').replace(/https?:\/\/\S+/g, '(enlace)').split(/\n+/).map((s) => s.trim()).filter(Boolean).join(' · ');
+    if (notes) add(`400 17px ${SH.body}`, SH.muted, notes, 23, 5);
+    const h = 26 + parts.reduce((a, p, i) => a + p.lines.length * p.lh + (i ? 6 : 0), 0);
+    return { color, parts, h, pending: e.pending };
+  }));
+  const HEAD = 150, DAYH = 70, FOOT = 86;
+  const colH = cols.map((cards) => (cards.length ? cards.reduce((a, k) => a + k.h, 0) + G * (cards.length - 1) : 60));
+  const H = HEAD + DAYH + 12 + Math.max(...colH) + FOOT;
+  c.width = Math.round(W * SCALE); c.height = Math.round(H * SCALE); ctx.scale(SCALE, SCALE); ctx.textBaseline = 'top';
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
+  // 2) Dibujar
+  ctx.fillStyle = SH.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = SH.accent; ctx.fillRect(0, 0, W, 8);
+  let lx = P;
+  if (logo.naturalWidth) { const lh = 74; const lw = logo.naturalWidth * (lh / logo.naturalHeight); ctx.drawImage(logo, P, 38, lw, lh); lx = P + lw + 28;
+    ctx.fillStyle = SH.line; ctx.fillRect(lx - 14, 40, 2, 70); }
+  ctx.fillStyle = SH.accent; ctx.font = `600 15px ${SH.body}`; ctx.fillText('DEPARTAMENTO DE AUDITORIOS', lx, 42);
+  ctx.fillStyle = SH.ink; ctx.font = `800 38px ${SH.disp}`; ctx.fillText('Agenda de la semana', lx, 62);
+  ctx.fillStyle = SH.muted; ctx.font = `400 19px ${SH.body}`;
+  const filt = S.venueFilter != null ? ` · Solo ${venueById(S.venueFilter)?.name.replace(/ Ing\..*$/, '') || ''}` : '';
+  ctx.fillText(`${cap(weekRangeLabel(S.weekStart))}${filt}`, lx, 108);
+  days.forEach((d, i) => {
+    const x = xs[i]; const cw = cws[i]; const y = HEAD;
+    ctx.fillStyle = SH.soft; rr(x, y, cw, DAYH, 14); ctx.fill();
+    ctx.fillStyle = SH.accent; ctx.font = `800 34px ${SH.disp}`; ctx.fillText(String(d.getDate()), x + 16, y + 16);
+    const nw = ctx.measureText(String(d.getDate())).width;
+    const wd = d.toLocaleDateString('es-MX', { weekday: busy[i] ? 'long' : 'short' }).replace('.', '');
+    ctx.fillStyle = SH.ink; ctx.font = `600 18px ${SH.body}`; ctx.fillText(cap(wd), x + 24 + nw, busy[i] ? y + 18 : y + 25);
+    if (busy[i]) { ctx.fillStyle = SH.muted; ctx.font = `400 15px ${SH.body}`; ctx.fillText(d.toLocaleDateString('es-MX', { month: 'long' }), x + 24 + nw, y + 40); }
+    let cy = y + DAYH + 12;
+    if (!cols[i].length) { ctx.fillStyle = SH.muted; ctx.font = `400 16px ${SH.body}`; wrapText(ctx, 'Sin eventos', cw - 24).forEach((l, j) => ctx.fillText(l, x + 14, cy + 14 + j * 21)); return; }
+    for (const k of cols[i]) {
+      ctx.fillStyle = rgba(k.color, 0.09); rr(x, cy, cw, k.h, 12); ctx.fill();
+      if (k.pending) { ctx.setLineDash([6, 5]); ctx.strokeStyle = rgba(k.color, 0.7); ctx.lineWidth = 1.5; rr(x + 0.75, cy + 0.75, cw - 1.5, k.h - 1.5, 12); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.fillStyle = k.color; rr(x, cy, 6, k.h, 3); ctx.fill();
+      let ty = cy + 13;
+      k.parts.forEach((p, j) => { if (j) ty += 6; ctx.font = p.font; ctx.fillStyle = p.fill; for (const l of p.lines) { ctx.fillText(l, x + 18, ty + (p.lh - parseInt(p.font.split(' ')[1], 10)) / 2); ty += p.lh; } });
+      cy += k.h + G;
+    }
+  });
+  const fy = H - FOOT + 22;
+  ctx.fillStyle = SH.line; ctx.fillRect(P, fy - 14, W - P * 2, 1.5);
+  ctx.fillStyle = SH.ink; ctx.font = `600 16px ${SH.body}`; ctx.fillText('M = montaje · D = desmontaje.', P, fy + 4);
+  const mw = ctx.measureText('M = montaje · D = desmontaje. ').width;
+  ctx.fillStyle = SH.muted; ctx.font = `400 16px ${SH.body}`; ctx.fillText('La hora del evento y los detalles están en las notas de cada uno.', P + mw, fy + 4);
+  ctx.font = `400 14px ${SH.body}`; const stamp = `Agenda de Auditorios · ${fmtDateTime(new Date())} · ${S.me.full_name}`;
+  ctx.fillText(stamp, W - P - ctx.measureText(stamp).width, fy + 30);
+  return new Promise((r) => c.toBlob(r, 'image/png'));
+}
+function modalShare(m) {
+  if (!m.url) return ['Compartir semana', '<p class="muted">Preparando la imagen…</p>'];
+  const file = new File([m.blob], m.name, { type: 'image/png' });
+  let canShare = false; try { canShare = !!navigator.canShare?.({ files: [file] }); } catch (e) { /* no disponible */ }
+  const canCopy = !!(navigator.clipboard?.write && window.ClipboardItem);
+  return ['Compartir semana', `<p class="muted">Así se verá la imagen. Revísala y envíala por WhatsApp o por donde la necesites.</p>
+    <img class="share-prev" src="${m.url}" alt="Agenda de la semana">
+    <div class="actions">${canShare ? `<button class="btn primary" data-a="share-go">${icon('share')}Compartir</button>` : ''}
+      ${canCopy ? `<button class="btn ${canShare ? 'outline' : 'primary'}" data-a="share-copy">${icon('copy')}Copiar imagen</button>` : ''}
+      <a class="btn outline" href="${m.url}" download="${m.name}">${icon('download')}Descargar</a></div>
+    ${canCopy ? '<small class="muted">Con «Copiar imagen» puedes pegarla directo en WhatsApp Web con Ctrl + V.</small>' : ''}`];
+}
+
 // ---------------------------------------------------------------- acciones
 function openForm(draft, extra = {}) { S.modal = { type: 'form', draft, avail: null, conflicts: [], ...extra }; render(); refreshFormChecks(); }
 async function openEvent(id) {
@@ -608,7 +737,19 @@ const A = {
   'scout-tab': (el) => { S.scoutTab = +el.dataset.t; render(); },
   'loan-tab': (el) => { S.loanTab = +el.dataset.t; render(); },
   'open-event': (el) => openEvent(el.dataset.id),
-  close: () => { S.modal = null; render(); },
+  close: () => { if (S.modal?.url) URL.revokeObjectURL(S.modal.url); S.modal = null; render(); },
+  'tp-open': (el) => { S.modal.tp = S.modal.tp === el.dataset.k ? null : el.dataset.k; render(); },
+  'tp-h': (el) => { const k = S.modal.tp; tpSet(k, `${el.dataset.v}:${tpGet(k).split(':')[1] || '00'}`); tpChanged(k); },
+  'tp-m': (el) => { const k = S.modal.tp; tpSet(k, `${tpGet(k).split(':')[0] || '00'}:${el.dataset.v}`); S.modal.tp = null; tpChanged(k); },
+  'tp-done': () => { S.modal.tp = null; render(); },
+  'share-week': async (el) => { el.disabled = true; S.modal = { type: 'share' }; render();
+    try { const blob = await weekImage(); if (S.modal?.type !== 'share') return;
+      S.modal = { type: 'share', blob, url: URL.createObjectURL(blob), name: `agenda-semana-${dateKey(S.weekStart)}.png` }; render(); }
+    catch (err) { console.error(err); S.modal = null; render(); toast('No se pudo crear la imagen.'); } },
+  'share-go': async () => { const m = S.modal; const file = new File([m.blob], m.name, { type: 'image/png' });
+    try { await navigator.share({ files: [file], title: 'Agenda de la semana' }); } catch (err) { if (err.name !== 'AbortError') toast('No se pudo compartir. Usa Copiar o Descargar.'); } },
+  'share-copy': async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': S.modal.blob })]); toast('Imagen copiada. Pégala en el chat con Ctrl + V.'); }
+    catch (err) { toast('Este navegador no dejó copiar la imagen. Usa Descargar.'); } },
   backdrop: () => {}, // Tocar fuera no cierra la ventana: solo el tache (o Esc).
   'new-event': () => openForm(blankDraft('evento')),
   'new-scout': () => openForm(blankDraft('scouting', dateKey(new Date()))),
@@ -691,11 +832,13 @@ const A = {
   },
 };
 document.addEventListener('click', (ev) => {
+  if (S.modal?.tp && !ev.target.closest('.tp-pop, .tp-btn')) tpClose();
   const el = ev.target.closest('[data-a]'); if (!el || el.tagName === 'INPUT') return;
   const fn = A[el.dataset.a]; if (fn) { if (el.tagName === 'A' && el.getAttribute('href') === '#') ev.preventDefault(); fn(el, ev); }
 });
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && S.modal) { S.modal = null; render(); }
+  if (ev.key === 'Escape' && S.modal?.tp) { S.modal.tp = null; render(); return; }
+  if (ev.key === 'Escape' && S.modal) { if (S.modal.url) URL.revokeObjectURL(S.modal.url); S.modal = null; render(); }
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[role="button"][data-a]')) { ev.preventDefault(); ev.target.click(); }
 });
 document.addEventListener('input', (ev) => {
